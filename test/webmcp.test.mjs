@@ -34,3 +34,36 @@ test("searchDocs opens the docs search for the current page's language", async (
     assert.equal(destination.searchParams.get("ctx"), "docs");
   }
 });
+
+test("registers tools on document.modelContext and re-registers on route change", (t) => {
+  const registered = new Map();
+  const modelContext = {
+    registerTool(tool, { signal } = {}) {
+      if (registered.has(tool.name)) throw new Error(`Duplicate tool name: ${tool.name}`);
+      registered.set(tool.name, tool);
+      signal?.addEventListener("abort", () => registered.delete(tool.name));
+    },
+  };
+  const location = { origin: "https://project-hami.io", pathname: "/docs/faq" };
+
+  for (const [name, value] of Object.entries({
+    navigator: {},
+    document: { modelContext },
+    window: { location },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    });
+  }
+
+  onRouteDidUpdate();
+  onRouteDidUpdate();
+  assert.deepEqual([...registered.keys()].sort(), [
+    "hami.getDiscoveryResources",
+    "hami.openDocs",
+    "hami.searchDocs",
+  ]);
+});

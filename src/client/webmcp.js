@@ -74,8 +74,16 @@ function getTools() {
   ];
 }
 
+function getModelContext() {
+  if (typeof document !== "undefined" && document.modelContext) {
+    return document.modelContext;
+  }
+  return typeof navigator !== "undefined" ? navigator.modelContext : undefined;
+}
+
 function registerWebMcpTools() {
-  if (typeof navigator === "undefined" || !navigator.modelContext) {
+  const modelContext = getModelContext();
+  if (!modelContext) {
     return;
   }
 
@@ -86,22 +94,22 @@ function registerWebMcpTools() {
   registrationController = new AbortController();
   const tools = getTools();
 
-  if (typeof navigator.modelContext.registerTool === "function") {
+  if (typeof modelContext.registerTool === "function") {
     tools.forEach((tool) => {
-      if (typeof navigator.modelContext.unregisterTool === "function") {
+      if (typeof modelContext.unregisterTool === "function") {
         try {
-          navigator.modelContext.unregisterTool(tool.name);
+          modelContext.unregisterTool(tool.name);
         } catch (error) {
           // Ignore runtimes that throw when the tool was not registered yet.
         }
       }
-      navigator.modelContext.registerTool(tool, { signal: registrationController.signal });
+      modelContext.registerTool(tool, { signal: registrationController.signal });
     });
     return;
   }
 
-  if (!registeredWithFallback && typeof navigator.modelContext.provideContext === "function") {
-    navigator.modelContext.provideContext({ tools });
+  if (!registeredWithFallback && typeof modelContext.provideContext === "function") {
+    modelContext.provideContext({ tools });
     registeredWithFallback = true;
   }
 }
